@@ -14,6 +14,7 @@ Part of **[Pomar OS](https://github.com/Pomar-OS/pomar-os)**, which brings the M
 - Widgets: Calendar, World Clock, Weather (open-meteo, only for the city you choose) and Reminders
 - A blue dot in the menu bar when there are unread notifications
 - It only observes: notifications are still handled by Plasma
+- Widgets on the desktop too: right-click ▸ Edit Widgets…, Small, Medium and Large sizes, grid snapping and colors that fade when a window covers them
 
 ## Use
 

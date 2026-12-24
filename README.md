@@ -14,6 +14,7 @@ Faz parte do **[Pomar OS](https://github.com/Pomar-OS/pomar-os)**, que dá o jei
 - Widgets: Calendário, Relógio Mundial, Clima (open-meteo, só com a cidade que você escolher) e Lembretes
 - Ponto azul na barra quando há notificações não lidas
 - Só observa: as notificações continuam sendo do Plasma
+- Widgets também na Mesa: clique direito ▸ Editar Widgets…, tamanhos Pequeno, Médio e Grande, encaixe na grade e cores que se apagam quando uma janela os cobre
 
 ## Usar
 

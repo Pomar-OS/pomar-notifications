@@ -24,6 +24,8 @@ for k in ('DADOS', 'CONFIG', 'CACHE'):
     os.environ['MACBOOK_NOTIF_' + k] = os.path.join(TMP, k.lower())
 os.environ['XDG_DATA_HOME'] = os.path.join(TMP, 'xdg')
 os.environ['XDG_DATA_DIRS'] = os.path.join(TMP, 'xdg-sistema')
+os.environ['POMAR_LEMBRETES_LIB'] = ''            # o widget Lembretes sem a loja do app (testada em lembretes/)
+os.environ['POMAR_CALENDARIO_LIB'] = ''           # o widget Calendário sem a loja do app (caso próprio abaixo)
 APP = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).with_name('notificacoes.py'))
 casos = []
 GUARDAR = []
@@ -246,6 +248,46 @@ def main():
         clicar(c, c.ret_titulo().center())                    # clicar no mês volta para hoje
         assert c.dia_hoje_visivel() == 23
         c.grab()
+
+    @caso
+    def calendario_mostra_os_eventos_do_app():
+        pasta = Path(__file__).resolve().parent.parent / 'calendario'
+        if not (pasta / 'calendario_dados.py').is_file():
+            pasta = Path('/usr/local/share/pomar/calendario')
+        os.environ['POMAR_CALENDARIO_LIB'] = str(pasta)
+        os.environ['POMAR_CALENDARIO_DADOS'] = os.path.join(TMP, 'calendario')
+        try:
+            loja = n.loja_calendario()
+            assert loja is not None, 'loja do Calendário não carregou'
+            M = loja.modulo
+            loja.gravar_evento(M.novo_evento(datetime(2026, 12, 23, 20, 0), titulo='Ceia'))
+            loja.gravar_evento(M.novo_evento(datetime(2026, 12, 23, 8, 0), datetime(2026, 12, 23, 9, 0), 'Café'))
+            c = n.Calendario(date(2026, 12, 23), loja=loja)
+            c.resize(332, c.height())
+            nomes = [o['titulo'] for o in c.eventos]
+            assert nomes == ['Café', 'Ceia', 'Véspera de Natal'], nomes     # hoje em ordem, depois amanhã (feriado)
+            sem = n.Calendario(date(2026, 12, 23))
+            assert c.height() > sem.height(), 'a lista de eventos aumenta o widget'
+            assert c.ret_evento(0).top() >= c.y_eventos()
+            c.grab()
+        finally:
+            os.environ['POMAR_CALENDARIO_LIB'] = ''
+
+    @caso
+    def relogio_mundial_usa_a_lista_do_app_relogio():
+        arq = n.arq_cidades_relogio()
+        os.makedirs(os.path.dirname(arq), exist_ok=True)
+        try:
+            with open(arq, 'w') as f:
+                json.dump([{'nome': 'Tóquio', 'fuso': 'Asia/Tokyo'}, {'nome': 'Paris', 'fuso': 'Europe/Paris'}], f)
+            w = n.RelogioMundial(n.Config(os.path.join(TMP, 'cfg-rel.json')))
+            assert [c['nome'] for c in w.cidades()] == ['Tóquio', 'Paris']
+            p = painel(cfg=n.Config(os.path.join(TMP, 'cfg-rel2.json')))
+            assert p.definir_cidades('Lisboa, Londres')
+            assert [c['nome'] for c in json.load(open(arq))] == ['Lisboa', 'Londres'], 'grava na lista do Relógio'
+            w.grab()
+        finally:
+            os.remove(arq)
 
     @caso
     def relogio_mundial_diferencas():

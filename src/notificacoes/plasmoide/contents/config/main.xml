@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Opções do relógio da barra (Ajustes ▸ Barra de Menus ▸ Relógio; gravadas pelo macbook-barra). -->
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <!-- digital | analogico -->
+    <entry name="estilo" type="String"><default>digital</default></entry>
+    <!-- quando-couber | sempre | nunca -->
+    <entry name="mostrarData" type="String"><default>quando-couber</default></entry>
+    <entry name="mostrarDiaSemana" type="Bool"><default>true</default></entry>
+    <entry name="usar24h" type="Bool"><default>true</default></entry>
+    <entry name="mostrarAmPm" type="Bool"><default>true</default></entry>
+    <entry name="mostrarSegundos" type="Bool"><default>false</default></entry>
+    <entry name="piscar" type="Bool"><default>false</default></entry>
+  </group>
+</kcfg>

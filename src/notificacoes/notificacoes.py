@@ -525,7 +525,18 @@ def tema_escuro():
         return QApplication.palette().color(QPalette.Window).lightness() < 128
 
 
+try:                                     # Aparência ▸ Reduzir transparência (arquivos/estilo)
+    import pomar_estilo
+except ImportError:
+    pomar_estilo = None
+
+
 def cores():
+    c = _cores_tema()
+    return pomar_estilo.opacas(c, ('fundo', 'cartao', 'pilha', 'botao')) if pomar_estilo else c
+
+
+def _cores_tema():
     if tema_escuro():
         return {'fundo': QColor(30, 30, 32, 200), 'cartao': QColor(70, 70, 74, 150), 'texto': QColor(255, 255, 255),
                 'sub': QColor(255, 255, 255, 150), 'fraco': QColor(255, 255, 255, 60),
@@ -915,10 +926,43 @@ class Widget(QWidget):
         e.accept()
 
 
+def loja_calendario():
+    """A loja do app Calendário (calendario_dados.py + ics.py, os .ics em ~/.local/share/pomar/calendario), se
+    instalada. POMAR_CALENDARIO_LIB troca a pasta do módulo (vazia: sem loja, o widget só mostra o mês)."""
+    pasta = os.environ.get('POMAR_CALENDARIO_LIB', '/usr/local/share/pomar/calendario')
+    arq = os.path.join(pasta, 'calendario_dados.py') if pasta else ''
+    if not os.path.isfile(arq):
+        return None
+    try:
+        if pasta not in sys.path:
+            sys.path.insert(0, pasta)            # calendario_dados importa o ics.py ao lado
+        from importlib.util import module_from_spec, spec_from_file_location
+        spec = spec_from_file_location('calendario_dados', arq)
+        m = module_from_spec(spec)
+        spec.loader.exec_module(m)
+        loja = m.Loja()
+        loja.modulo = m
+        return loja
+    except Exception:
+        return None
+
+
+def arq_cidades_relogio():
+    """A lista de cidades do app Relógio (~/.local/share/pomar/relogio/cidades.json); a Central usa a mesma."""
+    d = os.environ.get('POMAR_RELOGIO_DADOS') or os.path.join(
+        os.environ.get('XDG_DATA_HOME') or os.path.expanduser('~/.local/share'), 'pomar', 'relogio')
+    return os.path.join(d, 'cidades.json')
+
+
 class Calendario(Widget):
-    def __init__(self, hoje=None):
+    """O mês, e embaixo os próximos eventos do app Calendário (quando instalado)."""
+    MAX_EVENTOS = 3
+
+    def __init__(self, hoje=None, loja=None):
         super().__init__(212)
         self.hoje_fixo = hoje
+        self.loja = loja
+        self.eventos = []
         self.navegar(0)
 
     def hoje(self):
@@ -930,8 +974,26 @@ class Calendario(Widget):
             self.ano, self.mes = h.year, h.month
         else:
             self.ano, self.mes = somar_mes(self.ano, self.mes, delta)
-        self.setFixedHeight(58 + 24 * len(grade_mes(self.ano, self.mes)) + 12)     # 4 a 6 semanas
+        if delta == 0 and self.loja is not None:
+            try:
+                self.loja.recarregar_se_mudou()
+                agora = datetime.combine(self.hoje_fixo, datetime.min.time()) if self.hoje_fixo else datetime.now()
+                self.eventos = self.loja.proximos(agora, dias=7, limite=self.MAX_EVENTOS)
+            except Exception:
+                self.eventos = []
+        self.setFixedHeight(self.y_eventos() + self.altura_eventos())     # 4 a 6 semanas
         self.update()
+
+    def y_eventos(self):
+        return 58 + 24 * len(grade_mes(self.ano, self.mes)) + 12
+
+    def altura_eventos(self):
+        if self.loja is None:
+            return 0
+        return 10 + 34 * max(1, len(self.eventos)) + 4
+
+    def ret_evento(self, i):
+        return QRectF(14, self.y_eventos() + 8 + 34 * i, self.width() - 28, 32)
 
     def titulo(self):
         return f'{MESES[self.mes - 1]} de {self.ano}'
@@ -983,9 +1045,46 @@ class Calendario(Widget):
                     continue
                 p.setPen(c['sub'] if i in (0, 6) else c['texto'])
                 p.drawText(r, Qt.AlignCenter, str(d))
+        if self.loja is None:
+            return
+        y = self.y_eventos()
+        p.setPen(QPen(c['borda'], 1))
+        p.drawLine(QPointF(14, y), QPointF(self.width() - 14, y))
+        if not self.eventos:
+            p.setFont(fonte(self.font(), 12))
+            p.setPen(c['sub'])
+            p.drawText(self.ret_evento(0), Qt.AlignLeft | Qt.AlignVCenter, 'Nenhum evento nos próximos dias')
+            return
+        hoje = self.hoje()
+        for i, o in enumerate(self.eventos):
+            r = self.ret_evento(i)
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(o.get('cor') or '#0A84FF'))
+            p.drawRoundedRect(QRectF(r.left(), r.top() + 3, 3.5, r.height() - 6), 1.5, 1.5)
+            p.setFont(fonte(self.font(), 12, True))
+            p.setPen(c['texto'])
+            fm = QFontMetrics(p.font())
+            p.drawText(QRectF(r.left() + 10, r.top(), r.width() - 10, 17), Qt.AlignLeft | Qt.AlignVCenter,
+                       fm.elidedText(o.get('titulo', ''), Qt.ElideRight, int(r.width() - 10)))
+            p.setFont(fonte(self.font(), 11))
+            p.setPen(c['sub'])
+            try:
+                quando = self.loja_textos(o, hoje)
+            except Exception:
+                quando = ''
+            p.drawText(QRectF(r.left() + 10, r.top() + 16, r.width() - 10, 15), Qt.AlignLeft | Qt.AlignVCenter,
+                       QFontMetrics(p.font()).elidedText(quando, Qt.ElideRight, int(r.width() - 10)))
+
+    def loja_textos(self, o, hoje):
+        return self.loja.modulo.texto_quando(o, hoje)
 
     def mouseReleaseEvent(self, e):
         pt = QPointF(e.pos())
+        for i, o in enumerate(self.eventos if self.loja is not None else []):
+            if self.ret_evento(i).contains(pt):
+                d = o['inicio'].date() if isinstance(o['inicio'], datetime) else o['inicio']
+                QProcess.startDetached('macbook-calendario', ['--data', d.isoformat()])
+                return
         if self.ret_seta('esq').contains(pt):
             self.navegar(-1)
         elif self.ret_seta('dir').contains(pt):
@@ -1000,7 +1099,10 @@ class RelogioMundial(Widget):
         self.cfg = config
 
     def cidades(self):
-        return [c for c in self.cfg['cidades'] if isinstance(c, dict) and c.get('fuso')][:4]
+        lista = _ler_json(arq_cidades_relogio(), None)          # a do app Relógio, se existir
+        if not isinstance(lista, list):
+            lista = self.cfg['cidades']
+        return [c for c in lista if isinstance(c, dict) and c.get('fuso')][:4]
 
     def paintEvent(self, e):
         p = QPainter(self)
@@ -1102,12 +1204,37 @@ class ClimaWidget(Widget):
             self.adicionar.emit()
 
 
+def loja_lembretes():
+    """A mesma loja do app Lembretes (lembretes_dados.py, ~/.local/share/pomar/lembretes), se instalada.
+    POMAR_LEMBRETES_LIB troca a pasta do módulo (vazia: sem loja, só a lista antiga do config.json)."""
+    pasta = os.environ.get('POMAR_LEMBRETES_LIB', '/usr/local/share/pomar/lembretes')
+    arq = os.path.join(pasta, 'lembretes_dados.py') if pasta else ''
+    if not os.path.isfile(arq):
+        return None
+    try:
+        from importlib.util import module_from_spec, spec_from_file_location
+        spec = spec_from_file_location('lembretes_dados', arq)
+        m = module_from_spec(spec)
+        spec.loader.exec_module(m)
+        loja = m.Loja()
+        loja.modulo = m
+        return loja
+    except Exception:
+        return None
+
+
 class Lembretes(Widget):
-    """Listinha local de afazeres: Enter adiciona, clicar no círculo conclui (e some)."""
+    """Os lembretes pendentes do app Lembretes: Enter adiciona (entende "amanhã às 10h"), o círculo conclui e
+    clicar no texto abre o app. Sem o app instalado, é uma listinha local no config.json."""
 
     def __init__(self, config):
         super().__init__(80)
         self.cfg = config
+        self.loja = loja_lembretes()
+        self.ids = []
+        if self.loja is not None and self.cfg['lembretes']:          # migra a lista antiga para a loja
+            self.loja.importar_textos(self.cfg['lembretes'])
+            self.cfg['lembretes'] = []
         self.campo = QLineEdit(self)
         self.campo.setPlaceholderText('Novo lembrete')
         self.campo.setFrame(False)
@@ -1115,6 +1242,11 @@ class Lembretes(Widget):
         self.ajustar()
 
     def itens(self):
+        if self.loja is not None:
+            self.loja.recarregar_se_mudou()
+            p = self.loja.pendentes(8)
+            self.ids = [l['id'] for l in p]
+            return [l['titulo'] for l in p]
         return [t for t in self.cfg['lembretes'] if isinstance(t, str)]
 
     def ajustar(self):
@@ -1130,13 +1262,21 @@ class Lembretes(Widget):
 
     def adicionar(self, texto):
         texto = texto.strip()
-        if texto:
+        if texto and self.loja is not None:
+            r = self.loja.modulo.interpretar(texto)
+            self.loja.adicionar(r.get('titulo') or texto, data=r.get('data'), hora=r.get('hora'),
+                                prioridade=r.get('prioridade', 0), repetir=r.get('repetir'))
+            self.ajustar()
+        elif texto:
             self.cfg['lembretes'] = self.itens() + [texto]
             self.ajustar()
 
     def concluir(self, i):
         l = self.itens()
-        if 0 <= i < len(l):
+        if 0 <= i < len(l) and self.loja is not None:
+            self.loja.concluir(self.ids[i])
+            self.ajustar()
+        elif 0 <= i < len(l):
             del l[i]
             self.cfg['lembretes'] = l
             self.ajustar()
@@ -1165,8 +1305,11 @@ class Lembretes(Widget):
         p.drawEllipse(QPointF(26, y + 12), 7, 7)
 
     def mouseReleaseEvent(self, e):
+        i = (e.pos().y() - 40) // 24
         if e.pos().x() < 38 and e.pos().y() >= 40:
-            self.concluir((e.pos().y() - 40) // 24)
+            self.concluir(i)
+        elif self.loja is not None and e.pos().y() >= 40 and 0 <= i < len(self.ids):
+            QProcess.startDetached('macbook-lembretes', ['--mostrar', self.ids[i]])
 
 
 class Chave(QWidget):
@@ -1300,7 +1443,7 @@ class Painel(QWidget):
         self.vazio = Texto('Nenhuma notificação', 12, altura=44)
         self.coluna.addWidget(self.vazio)
         self.coluna.addSpacing(6)
-        self.w_cal = Calendario()
+        self.w_cal = Calendario(loja=loja_calendario())
         self.w_rel = RelogioMundial(self.cfg)
         self.w_clima = ClimaWidget(self.clima)
         self.w_clima.adicionar.connect(self.pedir_cidade_clima)
@@ -1426,7 +1569,7 @@ class Painel(QWidget):
                 self.activateWindow()
 
     def pedir_cidades(self):
-        atual = ', '.join(c.get('nome', '') for c in self.cfg['cidades'])
+        atual = ', '.join(c.get('nome', '') for c in self.w_rel.cidades())
         t, ok = self._perguntar('Relógio Mundial', 'Cidades, separadas por vírgula (ex.: Lisboa, Tóquio,\n'
                                 'ou um fuso como Europe/Paris):', atual)
         if ok:
@@ -1437,6 +1580,11 @@ class Painel(QWidget):
         cs = [c for c in cs if c][:4]
         if cs:
             self.cfg['cidades'] = cs
+            if os.path.isfile(arq_cidades_relogio()):           # a mesma lista do app Relógio
+                try:
+                    _gravar_json(arq_cidades_relogio(), [{'nome': c['nome'], 'fuso': c['fuso']} for c in cs])
+                except OSError:
+                    pass
             self.w_rel.update()
         return cs
 
