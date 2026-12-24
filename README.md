@@ -6,6 +6,8 @@ Abre pelo clique na data e hora: histórico de notificações agrupado por app e
 
 Faz parte do **[Pomar OS](https://github.com/Pomar-OS/pomar-os)**, que dá o jeito do Mac a qualquer computador com Ubuntu 24.04, principalmente aos Macs antigos. O desenvolvimento acontece no `pomar-os`; este repositório é uma cópia sincronizada a cada versão, para quem quer estudar ou reaproveitar só este programa.
 
+![Central de Notificações](https://raw.githubusercontent.com/Pomar-OS/pomar-os/main/docs/imagens/central-de-notificacoes.webp)
+
 ## O que faz
 
 - Histórico agrupado por app, com tempo relativo, Limpar e Limpar Tudo; o clique abre o app
