@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Central de Notificações (residente)
+Exec=macbook-notificacoes --residente
+NoDisplay=true
+X-KDE-autostart-phase=2

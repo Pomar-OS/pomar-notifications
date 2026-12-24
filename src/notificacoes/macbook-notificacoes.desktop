@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Central de Notificações
+Comment=Histórico de notificações, calendário, relógio mundial e clima
+Exec=macbook-notificacoes
+Icon=cs-notifications
+Categories=Utility;
+NoDisplay=true
+StartupWMClass=macbook-notificacoes

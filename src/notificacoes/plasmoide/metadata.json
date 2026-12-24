@@ -1,0 +1,20 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Projeto MacBook A1286"
+            }
+        ],
+        "Category": "Date and Time",
+        "Description": "Data e hora no estilo do macOS; o clique abre a Central de Notificações",
+        "Icon": "preferences-system-time",
+        "Id": "br.projeto.notificacoes",
+        "License": "GPL-2.0+",
+        "Name": "Relógio da Central de Notificações",
+        "Version": "1.0"
+    },
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API": "declarativeappletscript",
+    "X-Plasma-API-Minimum-Version": "2.0",
+    "X-Plasma-MainScript": "ui/main.qml"
+}
