@@ -23,6 +23,15 @@ import time
 import unicodedata
 from datetime import datetime, timedelta, timezone
 
+try:
+    import som                        # comum/som.py: sons do sistema (Ajustes ▸ Som)
+except ImportError:
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'comum'))
+    try:
+        import som
+    except ImportError:
+        som = None
+
 from PyQt5.QtCore import (QEasingCurve, QEvent, QObject, QPoint, QPointF, QProcess, QPropertyAnimation, QRect, QRectF,
                           QTimer, QUrl, Qt, pyqtSignal)
 from PyQt5.QtGui import QColor, QFont, QFontMetrics, QIcon, QImage, QPainter, QPainterPath, QPalette, QPen, QPixmap
@@ -114,7 +123,24 @@ def ler_notify(args):
         return None
     imagem = str(hints.get('image-path', '') or hints.get('image_path', '') or '')
     return {'app': app or entrada or 'Sistema', 'app_id': entrada, 'icone': str(args[2] or ''), 'imagem': imagem,
-            'titulo': titulo, 'corpo': corpo, 'rid': int(args[1] or 0)}
+            'titulo': titulo, 'corpo': corpo, 'rid': int(args[1] or 0), 'som': som_pedido(hints)}
+
+
+def som_pedido(hints):
+    """O som que a notificação pede (dicas sound-name/sound-file da especificação), ou ''. O servidor do Plasma
+    5.27 não toca essas dicas; quem toca é a Central (com os sons da marca e o volume dos alertas)."""
+    try:
+        if bool(hints.get('suppress-sound', False)):
+            return ''
+    except (TypeError, ValueError):
+        pass
+    nome = str(hints.get('sound-name', '') or '').strip()
+    if nome and all(c.isalnum() or c in '-_.' for c in nome):
+        return nome
+    arq = str(hints.get('sound-file', '') or '').strip()
+    if arq.startswith('file://'):
+        arq = arq[7:]
+    return arq if arq.startswith('/') else ''
 
 
 class Historico:
@@ -246,6 +272,8 @@ class Monitor(QObject):
             if msg.get_member() == 'Notify' and msg.get_interface() == 'org.freedesktop.Notifications':
                 e = ler_notify(msg.get_args_list())
                 if e:
+                    if e.get('som') and som is not None:
+                        som.tocar(e['som'], notificacao=True)
                     self.recebida.emit(e)
         except Exception as e:
             print(f'{APP_ID}: notificação ilegível: {e}', file=sys.stderr)
